@@ -1,0 +1,12 @@
+[package]
+name = "ecofarm-database"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+ecofarm-shared.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

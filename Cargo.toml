@@ -1,0 +1,122 @@
+[workspace]
+resolver = "2"
+members = [
+    "ECOFarm-Shared",
+    "ECOFarm-Database",
+    "ECOFarm-Iot",
+    "ECOFarm-AiService",
+    "ECOFarm-Backend",
+    "ECOFarm-Frontend",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["ECO Smart Farm Team"]
+
+[[workspace.metadata.leptos]]
+name = "ecofarm-frontend"
+bin-package = "ecofarm-backend"
+lib-package = "ecofarm-frontend"
+site-root = "target/site"
+site-pkg-dir = "pkg"
+tailwind-input-file = "ECOFarm-Frontend/style/main.css"
+assets-dir = "ECOFarm-Frontend/public"
+site-addr = "0.0.0.0:8080"
+reload-port = 3001
+env = "DEV"
+bin-features = []
+bin-default-features = true
+lib-features = ["hydrate"]
+lib-default-features = false
+
+[workspace.dependencies]
+# Internal workspace crates
+ecofarm-shared = { path = "ECOFarm-Shared" }
+ecofarm-database = { path = "ECOFarm-Database" }
+ecofarm-iot = { path = "ECOFarm-Iot" }
+ecofarm-frontend = { path = "ECOFarm-Frontend" }
+
+# A. Shared Domain (native + wasm32)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2"
+rust_decimal = { version = "1", features = ["serde-with-str", "maths"] }
+validator = { version = "0.20", features = ["derive"] }
+
+# B. Backend, Security, Sessions, Realtime & Observability
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+axum = { version = "0.8", features = ["ws", "multipart", "macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = [
+    "fs",
+    "trace",
+    "cors",
+    "compression-gzip",
+    "limit",
+] }
+tower-sessions = "0.14"
+argon2 = "0.5"
+jsonwebtoken = "9"
+ed25519-dalek = "2"
+sha2 = "0.10"
+hex = "0.4"
+aes-gcm = "0.10"
+tokio-cron-scheduler = "0.13"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# C. Frontend (Leptos SSR + Hydrate WASM + ECharts/charming)
+leptos = "0.8"
+leptos_axum = "0.8"
+leptos_meta = "0.8"
+leptos_router = "0.8"
+charming = { version = "0.6", features = ["wasm"] }
+wasm-bindgen = "0.2"
+gloo-net = { version = "0.6", features = ["http", "websocket", "json"] }
+gloo-storage = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window",
+    "Document",
+    "Navigator",
+    "MediaDevices",
+    "MediaRecorder",
+    "File",
+    "FileList",
+    "HtmlInputElement",
+    "EventSource",
+    "MessageEvent",
+] }
+console_error_panic_hook = "0.1"
+
+# D. Database (PostgreSQL 16 + SQLx)
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "rust_decimal",
+    "json",
+    "migrate",
+    "macros",
+] }
+
+# E. IoT (Mosquitto MQTT)
+rumqttc = "0.24"
+
+# F. AI Service (HTTP client + Image preprocessing)
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",
+    "json",
+    "multipart",
+] }
+image = { version = "0.25", default-features = false, features = [
+    "jpeg",
+    "png",
+    "webp",
+] }

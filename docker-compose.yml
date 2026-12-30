@@ -1,0 +1,135 @@
+# ==============================================================================
+# ECO Smart Farm System — Khối A: On-Premise Docker Stack
+# ==============================================================================
+# Chạy LAN offline (mặc định):
+#   docker compose up --build -d
+#
+# Chạy kèm Cloudflare Tunnel (truy cập từ xa 4G HTTPS):
+#   docker compose --profile tunnel up --build -d
+# ==============================================================================
+
+services:
+  # PostgreSQL 16 — KHÓA KÍN port 5432 trong mạng nội bộ ecofarm_net
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecofarm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ecofarm}
+      POSTGRES_USER: ${POSTGRES_USER:-ecofarm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_strong_password}
+    volumes:
+      - ecofarm_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecofarm} -d ${POSTGRES_DB:-ecofarm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecofarm_net
+
+  # Eclipse Mosquitto 2 — MQTT Broker LAN cho ESP32 / cảm biến / relay
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: ecofarm-mosquitto
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./ECOFarm-Iot/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ecofarm_mosquitto_data:/mosquitto/data
+    networks:
+      - ecofarm_net
+
+  # AI Service — Nội bộ Docker (KHÔNG mở port ra ngoài)
+  ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ai-service
+    container_name: ecofarm-ai-service
+    restart: unless-stopped
+    environment:
+      PORT: 8081
+      RUST_LOG: ${RUST_LOG:-info}
+      AI_MODE: ${AI_MODE:-byok}
+      AI_PROVIDER_URL: ${AI_PROVIDER_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      VENDOR_HOST_URL: ${VENDOR_HOST_URL:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ecofarm_net
+
+  # Backend (Axum) — Serve trực tiếp Leptos WASM + REST API + WebSocket (/ws)
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend
+    container_name: ecofarm-backend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      STATIC_DIR: /app/dist
+      RUST_LOG: ${RUST_LOG:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-ecofarm}:${POSTGRES_PASSWORD:-changeme_strong_password}@postgres:5432/${POSTGRES_DB:-ecofarm}
+      JWT_SECRET: ${JWT_SECRET:-dev_change_me_jwt_secret}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      LICENSE_PUBLIC_KEY_HEX: ${LICENSE_PUBLIC_KEY_HEX:-}
+      LICENSE_DEV_BYPASS: ${LICENSE_DEV_BYPASS:-false}
+      DEV_MACHINE_ID: ${DEV_MACHINE_ID:-}
+      VENDOR_HOST_URL: ${VENDOR_HOST_URL:-}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      AI_SERVICE_URL: http://ai-service:8081
+    volumes:
+      - ecofarm_backups:/var/backups/ecofarm
+      # Production Linux: bỏ comment dòng dưới để gắn Machine Fingerprint thật
+      # - /etc/machine-id:/etc/machine-id:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ecofarm_net
+
+  # Cloudflare Tunnel (Tùy chọn) — bật bằng: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: ecofarm-cloudflared
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ecofarm_net
+
+volumes:
+  ecofarm_pgdata:
+  ecofarm_mosquitto_data:
+  ecofarm_backups:
+
+networks:
+  ecofarm_net:
+    driver: bridge

@@ -1,0 +1,30 @@
+# Rust / Cargo
+/target
+**/*.rs.bk
+*.pdb
+
+# Trunk / Frontend build output
+/ECOFarm-Frontend/dist
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# SQLx offline cache (uncomment if not committing .sqlx)
+# .sqlx/
+
+# Local IoT / Mosquitto runtime data
+/ECOFarm-Iot/mosquitto/data/*
+/ECOFarm-Iot/mosquitto/log/*
+!/ECOFarm-Iot/mosquitto/data/.gitkeep
+!/ECOFarm-Iot/mosquitto/log/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.log

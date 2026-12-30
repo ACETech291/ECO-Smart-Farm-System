@@ -1,0 +1,9 @@
+/target
+**/target
+/ECOFarm-Frontend/dist
+.git
+.env
+.env.*
+*.log
+.vscode
+.idea
